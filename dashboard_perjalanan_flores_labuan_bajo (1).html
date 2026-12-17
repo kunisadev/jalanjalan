@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flores Expedition Dashboard — Lembata · Bajo · Wae Rebo</title>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        flores: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#0c4a6e',
+                            900: '#082f49',
+                        },
+                        emeraldDeep: '#059669',
+                        amberWarm: '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Leaflet.js CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Leaflet map container height */
+        #map {
+            height: 560px;
+            width: 100%;
+            z-index: 10;
+            border-radius: 1rem;
+        }
+        @media (max-width: 768px) {
+            #map { height: 420px; }
+        }
+        /* Custom Leaflet Popup */
+        .leaflet-popup-content-wrapper {
+            border-radius: 14px;
+            padding: 4px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+        }
+        .leaflet-popup-content {
+            margin: 10px 12px;
+            font-family: 'Inter', sans-serif;
+        }
+        /* Hide scrollbar for horizontal nav on mobile */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="bg-gradient-to-r from-sky-900 via-sky-800 to-emerald-800 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between py-3.5 gap-3">
+                <!-- Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-inner">
+                        <i data-lucide="compass" class="w-6 h-6 text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Flores Expedition Monitor</h1>
+                        <p class="text-xs text-sky-100/90 hidden sm:block">Lembata · KM Dharma Rucitra · Labuan Bajo · Wae Rebo · Trans-Flores</p>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex items-center gap-2">
+                    <button onclick="openLocationModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-semibold text-xs sm:text-sm shadow-md transition active:scale-95">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Tambah Lokasi</span>
+                    </button>
+                    <button onclick="exportDataJSON()" title="Export Backup JSON" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition" aria-label="Export JSON">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                    </button>
+                    <label title="Import Backup JSON" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer" aria-label="Import JSON">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importDataJSON(event)">
+                    </label>
+                    <button onclick="openResetConfirm()" title="Reset ke Data Default" class="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-100 border border-rose-300/25 transition" aria-label="Reset Default">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5 pt-1" id="mainNav">
+                <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition bg-white text-sky-900 shadow-sm">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+                </button>
+                <button data-tab="map" onclick="switchTab('map')" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition text-sky-100 hover:bg-white/10">
+                    <i data-lucide="map" class="w-4 h-4"></i> Peta Interaktif
+                </button>
+                <button data-tab="itinerary" onclick="switchTab('itinerary')" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition text-sky-100 hover:bg-white/10">
+                    <i data-lucide="calendar-days" class="w-4 h-4"></i> Itinerary & Monitoring
+                </button>
+                <button data-tab="budget" onclick="switchTab('budget')" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition text-sky-100 hover:bg-white/10">
+                    <i data-lucide="wallet" class="w-4 h-4"></i> Budget & Pengeluaran
+                </button>
+                <button data-tab="checklist" onclick="switchTab('checklist')" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition text-sky-100 hover:bg-white/10">
+                    <i data-lucide="check-square" class="w-4 h-4"></i> Persiapan Touring
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <section id="tab-dashboard" class="tab-section space-y-6">
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- KPI 1: Budget & Realisasi -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Budget & Realisasi</p>
+                            <h2 id="kpi-realisasi" class="text-2xl font-extrabold text-slate-900 mt-1">Rp 0</h2>
+                        </div>
+                        <span id="kpi-budget-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Aman</span>
+                    </div>
+                    <div class="mt-3 space-y-1 text-xs text-slate-600">
+                        <div class="flex justify-between">
+                            <span>Target Maks:</span>
+                            <button onclick="switchTab('budget')" class="font-semibold text-sky-700 hover:underline flex items-center gap-1">
+                                <span id="kpi-max-budget">Rp 2.500.000</span>
+                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Total Estimasi:</span>
+                            <span id="kpi-estimasi" class="font-semibold text-slate-800">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between pt-1 border-t border-slate-100">
+                            <span>Sisa dari Target:</span>
+                            <span id="kpi-sisa" class="font-bold text-emerald-600">Rp 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Progres Perjalanan -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Progres Perjalanan</p>
+                            <h2 id="kpi-progress-text" class="text-2xl font-extrabold text-slate-900 mt-1">0 / 0 Lokasi</h2>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="flag" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between text-xs font-semibold mb-1.5">
+                            <span class="text-slate-600">Penyelesaian</span>
+                            <span id="kpi-progress-pct" class="text-emerald-600">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="kpi-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Jadwal Kapal KM Dharma Rucitra -->
+                <div class="bg-gradient-to-br from-sky-900 to-sky-800 text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-sky-200">KM Dharma Rucitra</p>
+                            <h2 class="text-lg font-bold mt-1 flex items-center gap-1.5">
+                                <span>21:00</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4 text-amber-300"></i>
+                                <span>15:00 WITA</span>
+                            </h2>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+                            <i data-lucide="ship" class="w-5 h-5 text-amber-300"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-xs text-sky-100 space-y-1">
+                        <p class="flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-amber-300"></i> Maumere → Labuan Bajo (±18 Jam)</p>
+                        <p class="flex items-center gap-1.5 text-amber-200 font-medium"><i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Check-in H-2 jam di Pel. Laurentius Say</p>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Jarak & Durasi -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Durasi & Touring</p>
+                            <h2 class="text-2xl font-extrabold text-slate-900 mt-1">6H 5M</h2>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                            <i data-lucide="bike" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3 space-y-1 text-xs text-slate-600">
+                        <p class="flex items-center justify-between"><span>Estimasi Jarak Motor:</span> <span class="font-bold text-slate-800">~920 km</span></p>
+                        <p class="flex items-center justify-between"><span>Rute Pulang:</span> <span class="font-semibold text-emerald-700">Trans-Flores</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Next Stop Monitoring Card -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4" id="next-stop-container">
+                    <!-- Rendered dynamically by JS -->
+                </div>
+            </div>
+
+            <!-- Charts Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Doughnut Chart -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-900">Proporsi Biaya per Kategori</h3>
+                            <p class="text-xs text-slate-500">Berdasarkan estimasi & pengeluaran tambahan</p>
+                        </div>
+                        <i data-lucide="pie-chart" class="w-5 h-5 text-sky-600"></i>
+                    </div>
+                    <div class="relative h-64 w-full flex items-center justify-center">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Bar Chart -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-900">Estimasi vs Realisasi per Hari</h3>
+                            <p class="text-xs text-slate-500">Monitoring pengeluaran harian (Hari 1 – Hari 6)</p>
+                        </div>
+                        <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-600"></i>
+                    </div>
+                    <div class="relative h-64 w-full">
+                        <canvas id="dailyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: PETA INTERAKTIF ==================== -->
+        <section id="tab-map" class="tab-section hidden space-y-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="map-pin" class="w-5 h-5 text-sky-600"></i> Peta Rute Flores & Lembata
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Garis putus-putus biru = Rute Laut (Feri/Kapal) · Garis solid oranye = Touring Motor Trans-Flores</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-pick-mode" onclick="toggleMapPickMode()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 transition">
+                            <i data-lucide="crosshair" class="w-4 h-4"></i>
+                            <span id="pick-mode-label">Klik Peta untuk Tambah Lokasi</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Day Filter Pills -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3" id="map-day-filters">
+                    <!-- Rendered dynamically -->
+                </div>
+
+                <!-- Pick Mode Banner -->
+                <div id="map-pick-banner" class="hidden mb-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-medium flex items-center justify-between">
+                    <span class="flex items-center gap-2"><i data-lucide="mouse-pointer-click" class="w-4 h-4 text-amber-600"></i> Mode Pilih Titik Aktif: Klik di mana saja pada peta untuk mengisi otomatis Latitude & Longitude lokasi baru.</span>
+                    <button onclick="toggleMapPickMode(false)" class="text-amber-800 font-bold underline ml-2">Batal</button>
+                </div>
+
+                <!-- Leaflet Map -->
+                <div id="map" class="border border-slate-200"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: ITINERARY & MONITORING ==================== -->
+        <section id="tab-itinerary" class="tab-section hidden space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Itinerary & Monitoring Harian</h2>
+                    <p class="text-xs text-slate-500">Centang lokasi selesai, masukkan biaya aktual langsung, atau tambah/edit lokasi kapan saja.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="itinerary-filter-day" onchange="renderItinerary()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <option value="all">Semua Hari</option>
+                    </select>
+                    <button onclick="openLocationModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Lokasi Baru
+                    </button>
+                </div>
+            </div>
+
+            <!-- Itinerary List Container -->
+            <div id="itinerary-container" class="space-y-6">
+                <!-- Rendered dynamically by JS -->
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: BUDGET & PENGELUARAN ==================== -->
+        <section id="tab-budget" class="tab-section hidden space-y-6">
+            <!-- Budget Settings & Summary -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-2">Batas Budget Maksimal (Rp)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="max-budget-input" step="50000" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <button onclick="saveMaxBudget()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">Simpan</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-center">
+                    <span class="text-xs font-semibold uppercase text-slate-500">Total Estimasi Keseluruhan</span>
+                    <span id="budget-total-est" class="text-2xl font-extrabold text-slate-900 mt-1">Rp 0</span>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-center">
+                    <span class="text-xs font-semibold uppercase text-slate-500">Total Realisasi (Itinerary + Tambahan)</span>
+                    <span id="budget-total-act" class="text-2xl font-extrabold text-emerald-700 mt-1">Rp 0</span>
+                </div>
+            </div>
+
+            <!-- Add Extra Expense Form -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2">
+                    <i data-lucide="receipt" class="w-5 h-5 text-amber-500"></i> Tambah Pengeluaran Insidental / Tambahan
+                </h3>
+                <form onsubmit="addExtraExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <input type="text" id="extra-name" required placeholder="Contoh: Tambal ban / Kopi Ruteng" class="lg:col-span-2 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    <select id="extra-day" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-sky-500">
+                        <option value="1">Hari 1</option>
+                        <option value="2">Hari 2</option>
+                        <option value="3">Hari 3</option>
+                        <option value="4">Hari 4</option>
+                        <option value="5">Hari 5</option>
+                        <option value="6">Hari 6</option>
+                    </select>
+                    <input type="number" id="extra-amount" required min="0" placeholder="Nominal (Rp)" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-semibold text-sm transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Catat
+                    </button>
+                </form>
+
+                <!-- Extra Expenses List -->
+                <div id="extra-expenses-list" class="mt-4 divide-y divide-slate-100">
+                    <!-- Rendered dynamically -->
+                </div>
+            </div>
+
+            <!-- Comparison Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="p-5 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-900">Rincian Estimasi vs Realisasi</h3>
+                    <p class="text-xs text-slate-500">Selisih positif (hijau) berarti hemat, negatif (merah) berarti melebihi estimasi item.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-semibold">
+                            <tr>
+                                <th class="px-4 py-3">Hari</th>
+                                <th class="px-4 py-3">Lokasi / Aktivitas</th>
+                                <th class="px-4 py-3">Kategori</th>
+                                <th class="px-4 py-3 text-right">Estimasi</th>
+                                <th class="px-4 py-3 text-right">Realisasi</th>
+                                <th class="px-4 py-3 text-right">Selisih</th>
+                            </tr>
+                        </thead>
+                        <tbody id="budget-table-body" class="divide-y divide-slate-100">
+                            <!-- Rendered dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 5: PERSIAPAN TOURING ==================== -->
+        <section id="tab-checklist" class="tab-section hidden space-y-5">
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Checklist Persiapan Touring & Kapal</h2>
+                        <p class="text-xs text-slate-500">Pastikan seluruh dokumen kapal KM Dharma Rucitra dan perlengkapan motor Trans-Flores siap.</p>
+                    </div>
+                    <span id="checklist-counter" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold self-start sm:self-auto">0 / 0 Siap</span>
+                </div>
+
+                <!-- Add Checklist Form -->
+                <form onsubmit="addChecklistItem(event)" class="flex gap-2 mb-5">
+                    <input type="text" id="checklist-input" required placeholder="Tambah perlengkapan baru (misal: Obat masuk angin, tali pengikat tas)..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm transition flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah
+                    </button>
+                </form>
+
+                <!-- Checklist Items -->
+                <div id="checklist-container" class="space-y-2">
+                    <!-- Rendered dynamically -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT LOKASI ==================== -->
+    <div id="location-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="sticky top-0 bg-white px-6 py-4 border-b border-slate-100 flex items-center justify-between z-10">
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">Tambah Lokasi Baru</h3>
+                <button onclick="closeLocationModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="location-form" onsubmit="saveLocation(event)" class="p-6 space-y-4">
+                <input type="hidden" id="loc-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lokasi / Aktivitas *</label>
+                        <input type="text" id="loc-name" required placeholder="Contoh: Gua Rangko" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hari Ke- *</label>
+                        <input type="number" id="loc-day" required min="1" max="14" value="1" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Waktu (WITA) *</label>
+                        <input type="text" id="loc-time" required placeholder="08:00 - 10:00" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+                        <select id="loc-category" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-sky-500">
+                            <option value="Transportasi/Kapal">Transportasi/Kapal</option>
+                            <option value="Wisata Alam">Wisata Alam</option>
+                            <option value="Budaya">Budaya</option>
+                            <option value="Penginapan">Penginapan</option>
+                            <option value="Kuliner">Kuliner</option>
+                            <option value="BBM/Istirahat">BBM/Istirahat</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tipe Jalur</label>
+                        <select id="loc-routeType" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-sky-500">
+                            <option value="darat">Darat (Touring Motor)</option>
+                            <option value="laut">Laut (Kapal / Feri)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Estimasi Biaya (Rp)</label>
+                        <input type="number" id="loc-estCost" min="0" value="0" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Realisasi Aktual (Rp)</label>
+                        <input type="number" id="loc-actCost" min="0" value="0" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                        <select id="loc-status" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-sky-500">
+                            <option value="belum">Belum</option>
+                            <option value="berlangsung">Sedang Berlangsung</option>
+                            <option value="selesai">Selesai</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Coordinates -->
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-700">Koordinat Peta (Flores / NTT)</span>
+                        <button type="button" onclick="pickFromMapAction()" class="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Pilih Titik di Peta
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Latitude *</label>
+                            <input type="number" step="any" id="loc-lat" required placeholder="-8.4964" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-sm bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Longitude *</label>
+                            <input type="number" step="any" id="loc-lng" required placeholder="119.8877" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-sm bg-white">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Tips</label>
+                    <textarea id="loc-notes" rows="2" placeholder="Tips hemat, jam buka, atau catatan khusus..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeLocationModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">Simpan Lokasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: KONFIRMASI (NO ALERT/CONFIRM) ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 id="confirm-title" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+                <p id="confirm-message" class="text-xs text-slate-600 mt-1">Apakah Anda yakin?</p>
+            </div>
+            <div class="flex items-center justify-center gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Batal</button>
+                <button id="confirm-yes-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl transition-all">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">Tersimpan!</span>
+    </div>
+
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
+    <script>
+        // ==========================================
+        // 1. DEFAULT DATA (6 HARI 5 MALAM, <= 2.5 JT)
+        // ==========================================
+        const STORAGE_KEY = 'flores_expedition_data_v1';
+
+        const DEFAULT_DATA = {
+            maxBudget: 2500000,
+            locations: [
+                // HARI 1
+                { id: 'loc-1', day: 1, time: '05:00 - 10:00', name: 'Pelabuhan Lewoleba (Feri ke Larantuka)', category: 'Transportasi/Kapal', routeType: 'laut', estCost: 125000, actCost: 0, lat: -8.3745, lng: 123.4137, status: 'belum', notes: 'Penyeberangan feri ASDP Lembata–Larantuka (Penumpang + Motor Gol II). Cek jadwal H-1.' },
+                { id: 'loc-2', day: 1, time: '10:30 - 14:30', name: 'Pelabuhan Larantuka → Touring Maumere', category: 'BBM/Istirahat', routeType: 'darat', estCost: 35000, actCost: 0, lat: -8.3422, lng: 122.9815, status: 'belum', notes: 'Touring darat ±135 km (3,5–4 jam) ke Maumere. Estimasi BBM Pertalite Rp 35.000.' },
+                { id: 'loc-3', day: 1, time: '14:30 - 18:30', name: 'Kota Maumere (Istirahat & Bekal Kapal)', category: 'Kuliner', routeType: 'darat', estCost: 55000, actCost: 0, lat: -8.6199, lng: 122.2111, status: 'belum', notes: 'Makan siang/sore & beli bekal nasi bungkus, roti, air 1.5L untuk 18 jam di kapal.' },
+                { id: 'loc-4', day: 1, time: '18:30 - 21:00', name: 'Pelabuhan Laurentius Say (KM Dharma Rucitra)', category: 'Transportasi/Kapal', routeType: 'laut', estCost: 477000, actCost: 0, lat: -8.6186, lng: 122.2225, status: 'belum', notes: 'Check-in H-2 jam! Ekonomi Duduk Rp 215rb + Motor Gol 2A Rp 262rb. Berangkat 21:00 WITA.' },
+
+                // HARI 2
+                { id: 'loc-5', day: 2, time: '00:00 - 15:45', name: 'Pelabuhan Wae Kelambu Labuan Bajo', category: 'Transportasi/Kapal', routeType: 'laut', estCost: 50000, actCost: 0, lat: -8.4867, lng: 119.8877, status: 'belum', notes: 'Tiba pukul 15:00 WITA. Biaya Rp 50.000 untuk makan di kapal & makan malam Labuan Bajo.' },
+                { id: 'loc-6', day: 2, time: '15:45 - 16:15', name: 'Pusat Kota / Hostel Labuan Bajo (Malam 1)', category: 'Penginapan', routeType: 'darat', estCost: 100000, actCost: 0, lat: -8.4964, lng: 119.8877, status: 'belum', notes: 'Check-in hostel backpacker (Rp 85.000) + BBM keliling kota Labuan Bajo (Rp 15.000).' },
+                { id: 'loc-7', day: 2, time: '16:30 - 18:15', name: 'Bukit Sylvia Labuan Bajo (Sunset)', category: 'Wisata Alam', routeType: 'darat', estCost: 0, actCost: 0, lat: -8.4682, lng: 119.8748, status: 'belum', notes: 'Spot sunset gratis terbaik dekat kota, mudah dijangkau motor (±15 menit).' },
+                { id: 'loc-8', day: 2, time: '18:30 - 20:00', name: 'Pelabuhan Labuan Bajo (Konfirmasi Open Trip)', category: 'Transportasi/Kapal', routeType: 'darat', estCost: 0, actCost: 0, lat: -8.4903, lng: 119.8780, status: 'belum', notes: 'Pastikan kuota open trip kapal kayu besok pagi & makan malam hemat di warung lokal.' },
+
+                // HARI 3
+                { id: 'loc-9', day: 3, time: '06:30 - 09:30', name: 'Pulau Padar (Open Trip 1 Hari)', category: 'Wisata Alam', routeType: 'laut', estCost: 600000, actCost: 0, lat: -8.6476, lng: 119.5618, status: 'belum', notes: 'Paket Open Trip Kapal Kayu (Padar, Pink Beach, TN Komodo) + Tiket WNI hari kerja.' },
+                { id: 'loc-10', day: 3, time: '10:00 - 12:00', name: 'Pink Beach / Pantai Merah', category: 'Wisata Alam', routeType: 'laut', estCost: 0, actCost: 0, lat: -8.6012, lng: 119.5145, status: 'belum', notes: 'Sudah termasuk paket open trip. Berenang & snorkeling di pantai pasir merah muda.' },
+                { id: 'loc-11', day: 3, time: '12:30 - 15:00', name: 'Taman Nasional Komodo', category: 'Wisata Alam', routeType: 'laut', estCost: 0, actCost: 0, lat: -8.5569, lng: 119.4883, status: 'belum', notes: 'Trekking dipandu ranger melihat komodo. Makan siang termasuk di kapal.' },
+                { id: 'loc-12', day: 3, time: '17:00 - 21:00', name: 'Hostel Labuan Bajo (Malam 2) & Makan', category: 'Penginapan', routeType: 'darat', estCost: 125000, actCost: 0, lat: -8.4964, lng: 119.8877, status: 'belum', notes: 'Hostel Malam 2 (Rp 85.000) + Sarapan & Makan Malam (Rp 40.000). Cek oli/rem motor!' },
+
+                // HARI 4
+                { id: 'loc-13', day: 4, time: '07:00 - 11:30', name: 'Desa Denge / Satar Mese Barat (Parkir Motor)', category: 'BBM/Istirahat', routeType: 'darat', estCost: 80000, actCost: 0, lat: -8.8020, lng: 120.2650, status: 'belum', notes: 'Touring ±115 km (4–4,5 jam). BBM Rp 30rb + Makan Rp 35rb + Parkir/Titip Motor Rp 15rb.' },
+                { id: 'loc-14', day: 4, time: '12:15 - 21:00', name: 'Desa Adat Wae Rebo (Menginap Mbaru Niang)', category: 'Budaya', routeType: 'darat', estCost: 375000, actCost: 0, lat: -8.7692, lng: 120.2839, status: 'belum', notes: 'Trekking ±2,5–3 jam. Paket menginap & makan Rp 325rb + Ritual adat Waelu’u Rp 50rb.' },
+
+                // HARI 5
+                { id: 'loc-15', day: 5, time: '09:45 - 12:15', name: 'Sawah Lingko Cancar (Spiderweb Ricefield)', category: 'Wisata Alam', routeType: 'darat', estCost: 10000, actCost: 0, lat: -8.6003, lng: 120.3886, status: 'belum', notes: 'Singgah 20–30 menit melihat pola sawah jaring laba-laba khas Manggarai.' },
+                { id: 'loc-16', day: 5, time: '12:45 - 13:45', name: 'Kota Ruteng (Makan Siang & Isi BBM)', category: 'Kuliner', routeType: 'darat', estCost: 115000, actCost: 0, lat: -8.6114, lng: 120.4644, status: 'belum', notes: 'BBM Trans-Flores Satar Mese–Ende (Rp 75.000) + Makan siang Ruteng & malam Ende (Rp 40.000).' },
+                { id: 'loc-17', day: 5, time: '15:30 - 16:00', name: 'Bajawa (Lintas Trans-Flores)', category: 'BBM/Istirahat', routeType: 'darat', estCost: 0, actCost: 0, lat: -8.7867, lng: 120.9710, status: 'belum', notes: 'Melintasi dataran tinggi Bajawa yang sejuk, tetap gunakan jaket tebal.' },
+                { id: 'loc-18', day: 5, time: '17:30 - 18:15', name: 'Pantai Batu Biru Ende (Blue Stone Beach)', category: 'Wisata Alam', routeType: 'darat', estCost: 0, actCost: 0, lat: -8.8035, lng: 121.5222, status: 'belum', notes: 'Istirahat singkat di pinggir jalan raya Trans-Flores, buka 24 jam & gratis.' },
+                { id: 'loc-19', day: 5, time: '19:00 - 21:00', name: 'Kota Ende (Menginap Losmen/Homestay)', category: 'Penginapan', routeType: 'darat', estCost: 80000, actCost: 0, lat: -8.8432, lng: 121.6623, status: 'belum', notes: 'Istirahat penuh sebelum berangkat subuh ke Danau Kelimutu besok.' },
+
+                // HARI 6
+                { id: 'loc-20', day: 6, time: '04:30 - 08:00', name: 'Taman Nasional Kelimutu (Danau 3 Warna)', category: 'Wisata Alam', routeType: 'darat', estCost: 20000, actCost: 0, lat: -8.7681, lng: 121.8141, status: 'belum', notes: 'Tiket WNI hari kerja + parkir motor Rp 20.000. Konfirmasi jam buka sunrise.' },
+                { id: 'loc-21', day: 6, time: '08:30 - 15:30', name: 'Touring Kelimutu – Maumere – Larantuka', category: 'BBM/Istirahat', routeType: 'darat', estCost: 110000, actCost: 0, lat: -8.6199, lng: 122.2111, status: 'belum', notes: 'BBM Ende–Kelimutu–Larantuka (Rp 75.000) + Sarapan & makan siang (Rp 35.000).' },
+                { id: 'loc-22', day: 6, time: '15:30 - 19:30', name: 'Feri Pulang Larantuka → Lewoleba Lembata', category: 'Transportasi/Kapal', routeType: 'laut', estCost: 125000, actCost: 0, lat: -8.3745, lng: 123.4137, status: 'belum', notes: 'Penyeberangan pulang ke Lembata. Cek jadwal feri sore sebelum berangkat dari Ende.' }
+            ],
+            extraExpenses: [],
+            checklist: [
+                { id: 'chk-1', text: 'STNK asli, SIM C, & KTP (Wajib untuk tiket motor KM Dharma Rucitra)', done: false },
+                { id: 'chk-2', text: 'Servis motor menyeluruh: ganti oli, cek kampas rem, ban, dan rantai', done: false },
+                { id: 'chk-3', text: 'Jas hujan setelan & jaket tebal (Wae Rebo, Ruteng, Bajawa, & Kelimutu dingin)', done: false },
+                { id: 'chk-4', text: 'Bekal makan & air mineral 1,5L dari Maumere untuk 18 jam di kapal', done: false },
+                { id: 'chk-5', text: 'Senter / Headlamp & Powerbank penuh (untuk trekking Wae Rebo & Kelimutu)', done: false },
+                { id: 'chk-6', text: 'Uang tunai pecahan kecil (ATM terbatas di Satar Mese Barat & desa adat)', done: false },
+                { id: 'chk-7', text: 'Sepatu trekking / sandal gunung anti-slip & pakaian renang (Pink Beach)', done: false }
+            ]
+        };
+
+        // ==========================================
+        // 2. STATE MANAGEMENT & LOCALSTORAGE
+        // ==========================================
+        let appData = loadData();
+        let currentTab = 'dashboard';
+        let mapInstance = null;
+        let mapMarkersLayer = null;
+        let mapRoutesLayer = null;
+        let activeMapDayFilter = 'all';
+        let isMapPickMode = false;
+        let categoryChartInstance = null;
+        let dailyChartInstance = null;
+        let confirmCallback = null;
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.locations)) return parsed;
+                }
+            } catch (e) {
+                console.error('Gagal membaca localStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                console.error('Gagal menyimpan localStorage:', e);
+            }
+            renderAll();
+        }
+
+        function formatRp(num) {
+            const val = Number(num) || 0;
+            return 'Rp ' + val.toLocaleString('id-ID');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2800);
+        }
+
+        // ==========================================
+        // 3. NAVIGATION & TABS
+        // ==========================================
+        function switchTab(tabName) {
+            currentTab = tabName;
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('bg-white', 'text-sky-900', 'shadow-sm');
+                    btn.classList.remove('text-sky-100', 'hover:bg-white/10');
+                } else {
+                    btn.classList.remove('bg-white', 'text-sky-900', 'shadow-sm');
+                    btn.classList.add('text-sky-100', 'hover:bg-white/10');
+                }
+            });
+
+            if (tabName === 'map') {
+                initMapIfNeeded();
+                setTimeout(() => {
+                    if (mapInstance) mapInstance.invalidateSize();
+                }, 120);
+            } else if (tabName === 'dashboard') {
+                renderCharts();
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 4. RENDER ALL COMPONENTS
+        // ==========================================
+        function renderAll() {
+            renderDashboard();
+            renderItinerary();
+            renderBudget();
+            renderChecklist();
+            if (mapInstance) renderMapData();
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 5. DASHBOARD & CHARTS
+        // ==========================================
+        function getTotals() {
+            const totalEst = appData.locations.reduce((sum, l) => sum + (Number(l.estCost) || 0), 0);
+            const totalLocAct = appData.locations.reduce((sum, l) => sum + (Number(l.actCost) || 0), 0);
+            const totalExtra = appData.extraExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+            const totalAct = totalLocAct + totalExtra;
+            return { totalEst, totalAct, totalExtra };
+        }
+
+        function renderDashboard() {
+            const { totalEst, totalAct } = getTotals();
+            const maxB = Number(appData.maxBudget) || 2500000;
+            const sisa = maxB - totalAct;
+
+            document.getElementById('kpi-max-budget').textContent = formatRp(maxB);
+            document.getElementById('kpi-estimasi').textContent = formatRp(totalEst);
+            document.getElementById('kpi-realisasi').textContent = formatRp(totalAct);
+            document.getElementById('kpi-sisa').textContent = formatRp(sisa);
+
+            const sisaEl = document.getElementById('kpi-sisa');
+            const badgeEl = document.getElementById('kpi-budget-badge');
+            const ratio = totalAct / maxB;
+
+            if (totalAct > maxB) {
+                badgeEl.textContent = 'Melebihi Budget';
+                badgeEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
+                sisaEl.className = 'font-bold text-rose-600';
+            } else if (ratio >= 0.85) {
+                badgeEl.textContent = 'Waspada';
+                badgeEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+                sisaEl.className = 'font-bold text-amber-600';
+            } else {
+                badgeEl.textContent = 'Aman';
+                badgeEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+                sisaEl.className = 'font-bold text-emerald-600';
+            }
+
+            // Progress
+            const totalLocs = appData.locations.length;
+            const doneLocs = appData.locations.filter(l => l.status === 'selesai').length;
+            const pct = totalLocs > 0 ? Math.round((doneLocs / totalLocs) * 100) : 0;
+
+            document.getElementById('kpi-progress-text').textContent = `${doneLocs} / ${totalLocs} Lokasi`;
+            document.getElementById('kpi-progress-pct').textContent = `${pct}%`;
+            document.getElementById('kpi-progress-bar').style.width = `${pct}%`;
+
+            // Next Stop
+            const nextStop = appData.locations
+                .slice()
+                .sort((a, b) => a.day - b.day)
+                .find(l => l.status !== 'selesai');
+
+            const nextContainer = document.getElementById('next-stop-container');
+            if (nextStop) {
+                nextContainer.innerHTML = `
+                    <div class="flex items-start gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                            <i data-lucide="navigation" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-md bg-sky-600 text-white text-[11px] font-bold">NEXT STOP · HARI ${nextStop.day}</span>
+                                <span class="text-xs font-medium text-slate-500 flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${nextStop.time} WITA</span>
+                                <span class="text-xs font-semibold text-emerald-700">${formatRp(nextStop.estCost)}</span>
+                            </div>
+                            <h3 class="text-base font-bold text-slate-900 mt-1">${nextStop.name}</h3>
+                            <p class="text-xs text-slate-600 mt-0.5">${nextStop.notes || 'Tidak ada catatan tambahan.'}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="focusOnMap('${nextStop.id}')" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-sky-600"></i> Peta
+                        </button>
+                        <button onclick="toggleLocationDone('${nextStop.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i> Tandai Selesai
+                        </button>
+                    </div>
+                `;
+            } else {
+                nextContainer.innerHTML = `
+                    <div class="flex items-center gap-3 text-emerald-700">
+                        <i data-lucide="party-popper" class="w-7 h-7"></i>
+                        <div>
+                            <h3 class="font-bold text-base">Seluruh Perjalanan Selesai!</h3>
+                            <p class="text-xs text-slate-600">Selamat! Semua destinasi ekspedisi Flores telah diselesaikan.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (currentTab === 'dashboard') {
+                renderCharts();
+            }
+        }
+
+        function renderCharts() {
+            // 1. Category Doughnut
+            const catMap = {};
+            appData.locations.forEach(l => {
+                const cat = l.category || 'Lainnya';
+                catMap[cat] = (catMap[cat] || 0) + (Number(l.estCost) || 0);
+            });
+            const extraTotal = appData.extraExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            if (extraTotal > 0) catMap['Insidental'] = extraTotal;
+
+            const catLabels = Object.keys(catMap);
+            const catValues = Object.values(catMap);
+            const colors = ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b', '#ef4444'];
+
+            const ctxCat = document.getElementById('categoryChart').getContext('2d');
+            if (categoryChartInstance) categoryChartInstance.destroy();
+            categoryChartInstance = new Chart(ctxCat, {
+                type: 'doughnut',
+                data: {
+                    labels: catLabels,
+                    datasets: [{
+                        data: catValues,
+                        backgroundColor: colors.slice(0, catLabels.length),
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` ${ctx.label}: ${formatRp(ctx.raw)}`
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 2. Daily Bar Chart
+            const daysSet = new Set(appData.locations.map(l => Number(l.day)));
+            appData.extraExpenses.forEach(e => daysSet.add(Number(e.day)));
+            const days = Array.from(daysSet).sort((a, b) => a - b);
+
+            const estPerDay = days.map(d =>
+                appData.locations.filter(l => Number(l.day) === d).reduce((s, l) => s + (Number(l.estCost) || 0), 0)
+            );
+            const actPerDay = days.map(d => {
+                const locA = appData.locations.filter(l => Number(l.day) === d).reduce((s, l) => s + (Number(l.actCost) || 0), 0);
+                const extA = appData.extraExpenses.filter(e => Number(e.day) === d).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+                return locA + extA;
+            });
+
+            const ctxDaily = document.getElementById('dailyChart').getContext('2d');
+            if (dailyChartInstance) dailyChartInstance.destroy();
+            dailyChartInstance = new Chart(ctxDaily, {
+                type: 'bar',
+                data: {
+                    labels: days.map(d => `Hari ${d}`),
+                    datasets: [
+                        { label: 'Estimasi', data: estPerDay, backgroundColor: '#38bdf8', borderRadius: 6 },
+                        { label: 'Realisasi', data: actPerDay, backgroundColor: '#10b981', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                font: { size: 10 },
+                                callback: val => 'Rp ' + (val / 1000) + 'k'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` ${ctx.dataset.label}: ${formatRp(ctx.raw)}`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 6. LEAFLET INTERACTIVE MAP
+        // ==========================================
+        function initMapIfNeeded() {
+            if (mapInstance) return;
+            mapInstance = L.map('map').setView([-8.60, 121.45], 8);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 18
+            }).addTo(mapInstance);
+
+            mapRoutesLayer = L.layerGroup().addTo(mapInstance);
+            mapMarkersLayer = L.layerGroup().addTo(mapInstance);
+
+            // Click on map to pick coordinates
+            mapInstance.on('click', function(e) {
+                if (!isMapPickMode) return;
+                const lat = Number(e.latlng.lat.toFixed(5));
+                const lng = Number(e.latlng.lng.toFixed(5));
+                toggleMapPickMode(false);
+                openLocationModal(null, lat, lng);
+                showToast(`Koordinat dipilih: ${lat}, ${lng}`);
+            });
+
+            renderMapData();
+        }
+
+        function toggleMapPickMode(forceState) {
+            isMapPickMode = typeof forceState === 'boolean' ? forceState : !isMapPickMode;
+            const banner = document.getElementById('map-pick-banner');
+            const btn = document.getElementById('btn-pick-mode');
+            const mapEl = document.getElementById('map');
+
+            if (isMapPickMode) {
+                banner.classList.remove('hidden');
+                btn.classList.add('bg-amber-400', 'text-slate-900', 'border-amber-500');
+                btn.classList.remove('bg-sky-50', 'text-sky-800', 'border-sky-200');
+                mapEl.style.cursor = 'crosshair';
+            } else {
+                banner.classList.add('hidden');
+                btn.classList.remove('bg-amber-400', 'text-slate-900', 'border-amber-500');
+                btn.classList.add('bg-sky-50', 'text-sky-800', 'border-sky-200');
+                mapEl.style.cursor = '';
+            }
+        }
+
+        function pickFromMapAction() {
+            closeLocationModal();
+            switchTab('map');
+            toggleMapPickMode(true);
+        }
+
+        function setMapDayFilter(dayVal) {
+            activeMapDayFilter = dayVal;
+            renderMapData();
+        }
+
+        function renderMapData() {
+            if (!mapInstance) return;
+            mapMarkersLayer.clearLayers();
+            mapRoutesLayer.clearLayers();
+
+            // Render Day Filter Buttons
+            const days = Array.from(new Set(appData.locations.map(l => Number(l.day)))).sort((a, b) => a - b);
+            const filterContainer = document.getElementById('map-day-filters');
+            filterContainer.innerHTML = `
+                <button onclick="setMapDayFilter('all')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${activeMapDayFilter === 'all' ? 'bg-sky-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">Semua Hari</button>
+                ${days.map(d => `
+                    <button onclick="setMapDayFilter(${d})" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${activeMapDayFilter === d ? 'bg-sky-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">Hari ${d}</button>
+                `).join('')}
+            `;
+
+            const filtered = activeMapDayFilter === 'all'
+                ? appData.locations
+                : appData.locations.filter(l => Number(l.day) === Number(activeMapDayFilter));
+
+            // Draw route polylines segment by segment
+            for (let i = 0; i < filtered.length - 1; i++) {
+                const curr = filtered[i];
+                const next = filtered[i + 1];
+                if (!curr.lat || !curr.lng || !next.lat || !next.lng) continue;
+
+                const isSea = curr.routeType === 'laut' || next.routeType === 'laut';
+                L.polyline([[curr.lat, curr.lng], [next.lat, next.lng]], {
+                    color: isSea ? '#0284c7' : '#f97316',
+                    weight: isSea ? 3 : 4,
+                    opacity: 0.85,
+                    dashArray: isSea ? '8, 8' : null
+                }).addTo(mapRoutesLayer);
+            }
+
+            // Add markers
+            const bounds = [];
+            filtered.forEach((loc, idx) => {
+                if (!loc.lat || !loc.lng) return;
+                bounds.push([loc.lat, loc.lng]);
+
+                const isDone = loc.status === 'selesai';
+                const markerColor = isDone ? '#10b981' : (loc.routeType === 'laut' ? '#0284c7' : '#f59e0b');
+
+                const customIcon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div style="background:${markerColor};color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;border:2.5px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.3);">${isDone ? '✓' : 'H' + loc.day}</div>`,
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+
+                const popupHtml = `
+                    <div class="min-w-[210px] space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">HARI ${loc.day} · ${loc.time}</span>
+                            <span class="text-[10px] font-bold ${isDone ? 'text-emerald-600' : 'text-amber-600'}">${isDone ? 'SELESAI' : 'BELUM'}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-900 text-sm leading-snug">${loc.name}</h4>
+                        <p class="text-xs text-slate-600">${loc.notes || '-'}</p>
+                        <div class="text-xs font-semibold text-slate-800">Estimasi: ${formatRp(loc.estCost)}</div>
+                        <div class="flex items-center gap-2 pt-1.5 border-t border-slate-100">
+                            <button onclick="toggleLocationDone('${loc.id}')" class="flex-1 px-2.5 py-1.5 rounded-lg ${isDone ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white'} text-xs font-semibold">
+                                ${isDone ? 'Batal Selesai' : 'Tandai Selesai'}
+                            </button>
+                            <a href="https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lng}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-700 text-xs font-semibold hover:bg-sky-100">
+                                G-Maps
+                            </a>
+                        </div>
+                    </div>
+                `;
+
+                const marker = L.marker([loc.lat, loc.lng], { icon: customIcon }).bindPopup(popupHtml);
+                marker.locId = loc.id;
+                marker.addTo(mapMarkersLayer);
+            });
+
+            if (bounds.length > 0) {
+                mapInstance.fitBounds(bounds, { padding: [35, 35], maxZoom: 12 });
+            }
+        }
+
+        function focusOnMap(locId) {
+            const loc = appData.locations.find(l => l.id === locId);
+            if (!loc) return;
+            switchTab('map');
+            setTimeout(() => {
+                if (mapInstance) {
+                    mapInstance.setView([loc.lat, loc.lng], 12);
+                    mapMarkersLayer.eachLayer(layer => {
+                        if (layer.locId === locId) layer.openPopup();
+                    });
+                }
+            }, 200);
+        }
+
+        // ==========================================
+        // 7. ITINERARY TIMELINE
+        // ==========================================
+        function renderItinerary() {
+            const days = Array.from(new Set(appData.locations.map(l => Number(l.day)))).sort((a, b) => a - b);
+            const filterSelect = document.getElementById('itinerary-filter-day');
+            const currentVal = filterSelect.value || 'all';
+
+            filterSelect.innerHTML = `<option value="all">Semua Hari</option>` +
+                days.map(d => `<option value="${d}" ${String(d) === currentVal ? 'selected' : ''}>Hari ${d}</option>`).join('');
+
+            const visibleDays = currentVal === 'all' ? days : [Number(currentVal)];
+            const container = document.getElementById('itinerary-container');
+
+            if (appData.locations.length === 0) {
+                container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-500 text-sm">Belum ada lokasi. Klik tombol "+ Tambah Lokasi" untuk memulai.</div>`;
+                return;
+            }
+
+            container.innerHTML = visibleDays.map(day => {
+                const items = appData.locations.filter(l => Number(l.day) === day);
+                const subEst = items.reduce((s, i) => s + (Number(i.estCost) || 0), 0);
+                const subAct = items.reduce((s, i) => s + (Number(i.actCost) || 0), 0);
+
+                return `
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                        <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-3 py-1 rounded-lg bg-sky-700 text-white text-xs font-bold">HARI ${day}</span>
+                                <span class="text-xs font-medium text-slate-500">${items.length} Lokasi</span>
+                            </div>
+                            <div class="flex items-center gap-4 text-xs">
+                                <span class="text-slate-600">Est: <strong class="text-slate-900">${formatRp(subEst)}</strong></span>
+                                <span class="text-slate-600">Aktual: <strong class="text-emerald-700">${formatRp(subAct)}</strong></span>
+                            </div>
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                            ${items.map(item => {
+                                const isDone = item.status === 'selesai';
+                                return `
+                                    <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition ${isDone ? 'bg-emerald-50/30' : ''}">
+                                        <div class="flex items-start gap-3.5 flex-1">
+                                            <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleLocationDone('${item.id}')" class="mt-1 w-5 h-5 rounded-md text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                                            <div class="space-y-1 flex-1">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-xs font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">${item.time} WITA</span>
+                                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${item.routeType === 'laut' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}">${item.routeType === 'laut' ? 'Laut' : 'Darat'}</span>
+                                                    <span class="text-[11px] text-slate-500">${item.category}</span>
+                                                </div>
+                                                <h4 class="font-bold text-slate-900 text-sm sm:text-base ${isDone ? 'line-through text-slate-500' : ''}">${item.name}</h4>
+                                                <p class="text-xs text-slate-600">${item.notes || ''}</p>
+                                            </div>
+                                        </div>
+
+                                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 pl-8 md:pl-0">
+                                            <div class="text-right">
+                                                <div class="text-[11px] text-slate-500">Est: ${formatRp(item.estCost)}</div>
+                                                <div class="flex items-center gap-1 mt-0.5">
+                                                    <span class="text-[11px] font-semibold text-slate-600">Rp</span>
+                                                    <input type="number" min="0" value="${item.actCost}" onchange="updateActualCost('${item.id}', this.value)" title="Input Biaya Aktual" class="w-24 px-2 py-1 text-xs font-bold text-emerald-700 border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <button onclick="focusOnMap('${item.id}')" title="Lihat di Peta" class="p-2 rounded-lg text-sky-600 hover:bg-sky-50 transition"><i data-lucide="map-pin" class="w-4 h-4"></i></button>
+                                                <button onclick="openLocationModal('${item.id}')" title="Edit Lokasi" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                                                <button onclick="confirmDeleteLocation('${item.id}')" title="Hapus Lokasi" class="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 8. CRUD LOKASI
+        // ==========================================
+        function openLocationModal(locId = null, presetLat = null, presetLng = null) {
+            const modal = document.getElementById('location-modal');
+            const title = document.getElementById('modal-title');
+            document.getElementById('location-form').reset();
+
+            if (locId) {
+                const loc = appData.locations.find(l => l.id === locId);
+                if (!loc) return;
+                title.textContent = 'Edit Lokasi Perjalanan';
+                document.getElementById('loc-id').value = loc.id;
+                document.getElementById('loc-name').value = loc.name;
+                document.getElementById('loc-day').value = loc.day;
+                document.getElementById('loc-time').value = loc.time;
+                document.getElementById('loc-category').value = loc.category;
+                document.getElementById('loc-routeType').value = loc.routeType;
+                document.getElementById('loc-estCost').value = loc.estCost;
+                document.getElementById('loc-actCost').value = loc.actCost;
+                document.getElementById('loc-status').value = loc.status;
+                document.getElementById('loc-lat').value = loc.lat;
+                document.getElementById('loc-lng').value = loc.lng;
+                document.getElementById('loc-notes').value = loc.notes || '';
+            } else {
+                title.textContent = 'Tambah Lokasi Baru';
+                document.getElementById('loc-id').value = '';
+                document.getElementById('loc-lat').value = presetLat !== null ? presetLat : -8.5000;
+                document.getElementById('loc-lng').value = presetLng !== null ? presetLng : 120.5000;
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeLocationModal() {
+            document.getElementById('location-modal').classList.add('hidden');
+        }
+
+        function saveLocation(e) {
+            e.preventDefault();
+            const id = document.getElementById('loc-id').value;
+            const payload = {
+                id: id || 'loc-' + Date.now(),
+                name: document.getElementById('loc-name').value.trim(),
+                day: Number(document.getElementById('loc-day').value),
+                time: document.getElementById('loc-time').value.trim(),
+                category: document.getElementById('loc-category').value,
+                routeType: document.getElementById('loc-routeType').value,
+                estCost: Number(document.getElementById('loc-estCost').value) || 0,
+                actCost: Number(document.getElementById('loc-actCost').value) || 0,
+                status: document.getElementById('loc-status').value,
+                lat: Number(document.getElementById('loc-lat').value),
+                lng: Number(document.getElementById('loc-lng').value),
+                notes: document.getElementById('loc-notes').value.trim()
+            };
+
+            if (id) {
+                const idx = appData.locations.findIndex(l => l.id === id);
+                if (idx !== -1) appData.locations[idx] = payload;
+                showToast('Lokasi berhasil diperbarui!');
+            } else {
+                appData.locations.push(payload);
+                showToast('Lokasi baru ditambahkan!');
+            }
+
+            appData.locations.sort((a, b) => a.day - b.day);
+            closeLocationModal();
+            saveData();
+        }
+
+        function toggleLocationDone(locId) {
+            const loc = appData.locations.find(l => l.id === locId);
+            if (!loc) return;
+            loc.status = loc.status === 'selesai' ? 'belum' : 'selesai';
+            if (loc.status === 'selesai' && Number(loc.actCost) === 0 && Number(loc.estCost) > 0) {
+                loc.actCost = loc.estCost; // Otomatis isi realisasi = estimasi jika masih 0
+            }
+            saveData();
+            showToast(loc.status === 'selesai' ? `"${loc.name}" ditandai selesai!` : 'Status dikembalikan ke Belum.');
+        }
+
+        function updateActualCost(locId, val) {
+            const loc = appData.locations.find(l => l.id === locId);
+            if (!loc) return;
+            loc.actCost = Number(val) || 0;
+            saveData();
+            showToast('Biaya aktual diperbarui!');
+        }
+
+        function confirmDeleteLocation(locId) {
+            const loc = appData.locations.find(l => l.id === locId);
+            if (!loc) return;
+            openConfirmModal('Hapus Lokasi?', `Hapus "${loc.name}" dari rencana perjalanan?`, () => {
+                appData.locations = appData.locations.filter(l => l.id !== locId);
+                saveData();
+                showToast('Lokasi dihapus.');
+            });
+        }
+
+        // ==========================================
+        // 9. BUDGET & PENGELUARAN TAMBAHAN
+        // ==========================================
+        function renderBudget() {
+            const { totalEst, totalAct } = getTotals();
+            document.getElementById('max-budget-input').value = appData.maxBudget;
+            document.getElementById('budget-total-est').textContent = formatRp(totalEst);
+            document.getElementById('budget-total-act').textContent = formatRp(totalAct);
+
+            // Extra expenses
+            const extraList = document.getElementById('extra-expenses-list');
+            if (appData.extraExpenses.length === 0) {
+                extraList.innerHTML = `<p class="text-xs text-slate-400 py-2">Belum ada pengeluaran insidental dicatat.</p>`;
+            } else {
+                extraList.innerHTML = appData.extraExpenses.map(ex => `
+                    <div class="py-2.5 flex items-center justify-between text-sm">
+                        <div>
+                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold mr-2">Hari ${ex.day}</span>
+                            <span class="font-medium text-slate-800">${ex.name}</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="font-bold text-rose-600">${formatRp(ex.amount)}</span>
+                            <button onclick="deleteExtraExpense('${ex.id}')" class="text-slate-400 hover:text-rose-600"><i data-lucide="x-circle" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Comparison Table
+            const tbody = document.getElementById('budget-table-body');
+            tbody.innerHTML = appData.locations.map(l => {
+                const diff = (Number(l.estCost) || 0) - (Number(l.actCost) || 0);
+                const diffClass = diff >= 0 ? 'text-emerald-600' : 'text-rose-600';
+                const diffText = diff >= 0 ? `+${formatRp(diff)}` : `-${formatRp(Math.abs(diff))}`;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">Hari ${l.day}</td>
+                        <td class="px-4 py-3 font-medium text-slate-900">${l.name}</td>
+                        <td class="px-4 py-3 text-xs text-slate-500">${l.category}</td>
+                        <td class="px-4 py-3 text-right font-medium text-slate-700">${formatRp(l.estCost)}</td>
+                        <td class="px-4 py-3 text-right font-bold text-slate-900">${formatRp(l.actCost)}</td>
+                        <td class="px-4 py-3 text-right font-bold ${diffClass}">${diffText}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function saveMaxBudget() {
+            const val = Number(document.getElementById('max-budget-input').value);
+            if (val > 0) {
+                appData.maxBudget = val;
+                saveData();
+                showToast('Batas budget maksimal diperbarui!');
+            }
+        }
+
+        function addExtraExpense(e) {
+            e.preventDefault();
+            const name = document.getElementById('extra-name').value.trim();
+            const day = Number(document.getElementById('extra-day').value);
+            const amount = Number(document.getElementById('extra-amount').value) || 0;
+            if (!name || amount <= 0) return;
+
+            appData.extraExpenses.push({ id: 'ext-' + Date.now(), name, day, amount });
+            document.getElementById('extra-name').value = '';
+            document.getElementById('extra-amount').value = '';
+            saveData();
+            showToast('Pengeluaran tambahan dicatat!');
+        }
+
+        function deleteExtraExpense(id) {
+            appData.extraExpenses = appData.extraExpenses.filter(e => e.id !== id);
+            saveData();
+            showToast('Pengeluaran tambahan dihapus.');
+        }
+
+        // ==========================================
+        // 10. CHECKLIST PERSIAPAN
+        // ==========================================
+        function renderChecklist() {
+            const total = appData.checklist.length;
+            const done = appData.checklist.filter(c => c.done).length;
+            document.getElementById('checklist-counter').textContent = `${done} / ${total} Siap`;
+
+            const container = document.getElementById('checklist-container');
+            container.innerHTML = appData.checklist.map(item => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl border ${item.done ? 'bg-emerald-50/50 border-emerald-200/70' : 'bg-slate-50 border-slate-200/70'} transition">
+                    <label class="flex items-center gap-3 flex-1 cursor-pointer">
+                        <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleChecklist('${item.id}')" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                        <span class="text-sm ${item.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${item.text}</span>
+                    </label>
+                    <button onclick="deleteChecklist('${item.id}')" class="p-1 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+            `).join('');
+        }
+
+        function addChecklistItem(e) {
+            e.preventDefault();
+            const input = document.getElementById('checklist-input');
+            const text = input.value.trim();
+            if (!text) return;
+            appData.checklist.push({ id: 'chk-' + Date.now(), text, done: false });
+            input.value = '';
+            saveData();
+            showToast('Item persiapan ditambahkan!');
+        }
+
+        function toggleChecklist(id) {
+            const item = appData.checklist.find(c => c.id === id);
+            if (item) {
+                item.done = !item.done;
+                saveData();
+            }
+        }
+
+        function deleteChecklist(id) {
+            appData.checklist = appData.checklist.filter(c => c.id !== id);
+            saveData();
+        }
+
+        // ==========================================
+        // 11. EXPORT, IMPORT & RESET
+        // ==========================================
+        function exportDataJSON() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'flores_expedition_backup.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup JSON berhasil diunduh!');
+        }
+
+        function importDataJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && Array.isArray(parsed.locations)) {
+                        appData = parsed;
+                        saveData();
+                        showToast('Data JSON berhasil diimpor!');
+                    } else {
+                        showToast('Format file JSON tidak valid.');
+                    }
+                } catch (err) {
+                    showToast('Gagal membaca file JSON.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openResetConfirm() {
+            openConfirmModal(
+                'Reset ke Data Default?',
+                'Semua perubahan lokasi, realisasi biaya, dan checklist akan dikembalikan ke rencana awal 6H 5M.',
+                () => {
+                    appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                    saveData();
+                    showToast('Data dikembalikan ke default!');
+                }
+            );
+        }
+
+        // ==========================================
+        // 12. CUSTOM CONFIRM MODAL
+        // ==========================================
+        function openConfirmModal(title, msg, onYes) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = msg;
+            confirmCallback = onYes;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        // ==========================================
+        // 13. INITIALIZE ON LOAD
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+        });
+    </script>
+</body>
+</html>
